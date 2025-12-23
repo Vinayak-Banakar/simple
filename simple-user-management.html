@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>User & Role Management</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: #f7f8fb; color: #1f2937; }
+    header { padding: 16px 24px; background: #0f172a; color: #fff; display: flex; align-items: center; justify-content: space-between; }
+    .container { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; padding: 16px; }
+    .card { background: #fff; border-radius: 12px; padding: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.06); }
+    h2 { margin: 0 0 12px; font-size: 18px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid #e5e7eb; }
+    th { font-size: 13px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.04em; }
+    tr:hover { background: #f9fafb; }
+    .actions button { margin-right: 6px; }
+    .btn { border: none; border-radius: 8px; padding: 8px 12px; cursor: pointer; font-weight: 600; }
+    .btn.primary { background: #2563eb; color: #fff; }
+    .btn.ghost { background: #eef2ff; color: #4338ca; }
+    .btn.danger { background: #fee2e2; color: #b91c1c; }
+    form { display: grid; gap: 10px; }
+    label { font-size: 13px; color: #374151; }
+    input, select { width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; }
+    .chip { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; background: #eef2ff; color: #4338ca; font-weight: 600; font-size: 12px; margin: 2px 4px 2px 0; }
+    .inline { display: flex; gap: 8px; align-items: center; }
+    .muted { color: #6b7280; font-size: 13px; }
+    .flex { display: flex; gap: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div><strong>User Management</strong> · Admin</div>
+    <button class="btn primary" onclick="startNew()">+ New User</button>
+  </header>
+
+  <div class="container">
+    <div class="card">
+      <div class="flex" style="justify-content: space-between; align-items:center;">
+        <h2>Users</h2>
+        <input id="search" placeholder="Search name/email" oninput="renderUsers()" style="max-width: 200px;">
+      </div>
+      <table>
+        <thead>
+          <tr><th>Name</th><th>Email</th><th>Roles</th><th>Status</th><th></th></tr>
+        </thead>
+        <tbody id="userRows"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2 id="formTitle">Create User</h2>
+      <form onsubmit="saveUser(event)">
+        <input type="hidden" id="userId" />
+        <div>
+          <label>Full Name</label>
+          <input id="name" required />
+        </div>
+        <div>
+          <label>Email</label>
+          <input id="email" type="email" required />
+        </div>
+        <div>
+          <label>Password <span class="muted">(leave blank to keep current)</span></label>
+          <input id="password" type="password" />
+        </div>
+        <div>
+          <label>Status</label>
+          <select id="status">
+            <option value="active">Active</option>
+            <option value="suspended">Suspended</option>
+          </select>
+        </div>
+        <div>
+          <label>Roles</label>
+          <div class="inline">
+            <select id="roleSelect"></select>
+            <button type="button" class="btn ghost" onclick="addRole()">Add</button>
+          </div>
+          <div id="roleChips" style="margin-top:8px;"></div>
+        </div>
+        <div class="flex">
+          <button class="btn primary" type="submit">Save</button>
+          <button class="btn ghost" type="button" onclick="resetForm()">Reset</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // Fake data; replace with fetch calls to your API
+    let roles = ["Admin", "Manager", "HR", "Viewer"];
+    let users = [
+      { id: 1, name: "Alice Lee", email: "alice@example.com", roles: ["Admin"], status: "active" },
+      { id: 2, name: "Bob Chen", email: "bob@example.com", roles: ["Manager","Viewer"], status: "suspended" }
+    ];
+    const roleSelect = document.getElementById("roleSelect");
+    const userRows = document.getElementById("userRows");
+    const roleChips = document.getElementById("roleChips");
+
+    function init() {
+      roleSelect.innerHTML = roles.map(r => `<option value="${r}">${r}</option>`).join("");
+      renderUsers();
+    }
+
+    function renderUsers() {
+      const term = document.getElementById("search").value.toLowerCase();
+      userRows.innerHTML = users
+        .filter(u => u.name.toLowerCase().includes(term) || u.email.toLowerCase().includes(term))
+        .map(u => `
+          <tr>
+            <td>${u.name}</td>
+            <td>${u.email}</td>
+            <td>${u.roles.map(r => `<span class="chip">${r}</span>`).join("")}</td>
+            <td><span class="muted">${u.status}</span></td>
+            <td class="actions">
+              <button class="btn ghost" onclick="editUser(${u.id})">Edit</button>
+              <button class="btn danger" onclick="deleteUser(${u.id})">Delete</button>
+            </td>
+          </tr>
+        `).join("");
+    }
+
+    function startNew() { resetForm(); }
+
+    function editUser(id) {
+      const u = users.find(x => x.id === id);
+      if (!u) return;
+      document.getElementById("formTitle").textContent = "Edit User";
+      document.getElementById("userId").value = u.id;
+      document.getElementById("name").value = u.name;
+      document.getElementById("email").value = u.email;
+      document.getElementById("password").value = "";
+      document.getElementById("status").value = u.status;
+      currentRoles = [...u.roles];
+      renderRoleChips();
+    }
+
+    function deleteUser(id) {
+      if (!confirm("Delete this user?")) return;
+      users = users.filter(u => u.id !== id);
+      renderUsers();
+      if (document.getElementById("userId").value == id) resetForm();
+    }
+
+    let currentRoles = [];
+    function addRole() {
+      const r = roleSelect.value;
+      if (r && !currentRoles.includes(r)) {
+        currentRoles.push(r);
+        renderRoleChips();
+      }
+    }
+    function removeRole(r) {
+      currentRoles = currentRoles.filter(x => x !== r);
+      renderRoleChips();
+    }
+    function renderRoleChips() {
+      roleChips.innerHTML = currentRoles.map(r => `<span class="chip">${r} <a href="#" onclick="removeRole('${r}');return false;" style="margin-left:6px;color:#b91c1c;text-decoration:none;">×</a></span>`).join("");
+    }
+
+    function saveUser(e) {
+      e.preventDefault();
+      const id = document.getElementById("userId").value;
+      const payload = {
+        id: id ? Number(id) : Date.now(),
+        name: document.getElementById("name").value.trim(),
+        email: document.getElementById("email").value.trim(),
+        status: document.getElementById("status").value,
+        roles: [...currentRoles]
+      };
+      const pwd = document.getElementById("password").value;
+      if (pwd) payload.password = pwd; // send only if changed
+
+      if (id) {
+        users = users.map(u => u.id === Number(id) ? { ...u, ...payload } : u);
+      } else {
+        users.push(payload);
+      }
+      renderUsers();
+      resetForm();
+      // TODO: call backend POST/PUT here
+    }
+
+    function resetForm() {
+      document.getElementById("formTitle").textContent = "Create User";
+      document.getElementById("userId").value = "";
+      document.getElementById("name").value = "";
+      document.getElementById("email").value = "";
+      document.getElementById("password").value = "";
+      document.getElementById("status").value = "active";
+      currentRoles = [];
+      renderRoleChips();
+    }
+
+    init();
+  </script>
+</body>
+</html>
